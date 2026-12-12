@@ -528,6 +528,23 @@ class BillingCog(commands.Cog):
             retired += 1
         return retired
 
+    async def _expire_complimentary_access(self) -> int:
+        """End CRM-granted access once its end date passes."""
+        import crm_admin
+
+        expired = 0
+        for discord_id in await asyncio.to_thread(crm_admin.expired_complimentary_ids):
+            database.upsert_subscription(
+                discord_id,
+                status="canceled",
+                canceled_at=database.utc_now_iso(),
+                last_event_type="crm_grant_expired",
+            )
+            await self._set_player_role(discord_id, False, reason="crm_grant_expired")
+            database.log_event(None, "crm_grant_expired", {"discord_id": discord_id})
+            expired += 1
+        return expired
+
     async def _expire_renewal_grace(self) -> int:
         """Remove PLAYER once the renewal charge has had its three hours."""
         expired = 0
@@ -569,6 +586,10 @@ class BillingCog(commands.Cog):
             await self._retire_missing_subscriptions()
         except Exception as exc:  # noqa: BLE001
             print(f"[billing] stale subscription check failed: {exc!r}", flush=True)
+        try:
+            await self._expire_complimentary_access()
+        except Exception as exc:  # noqa: BLE001
+            print(f"[billing] complimentary expiry check failed: {exc!r}", flush=True)
         for guild in list(self.bot.guilds):
             try:
                 await self._reconcile_all_npc(guild)

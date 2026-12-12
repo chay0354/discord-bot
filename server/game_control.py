@@ -444,7 +444,8 @@ def get_audit_logs(limit: int = 50) -> list[dict[str, Any]]:
     gid = _guild_id()
     return database._select(
         "audit_logs",
-        f"?select=*&guild_id=eq.{gid}&order=created_at.desc&limit={limit}",
+        # Billing events are logged without a guild; show them too.
+        f"?select=*&or=(guild_id.eq.{gid},guild_id.is.null)&order=created_at.desc&limit={limit}",
     )
 
 

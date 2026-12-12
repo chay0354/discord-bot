@@ -8,3 +8,5 @@ fastapi
 uvicorn[standard]
 pydantic
 tzdata
+openpyxl
+python-docx

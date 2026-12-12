@@ -6,11 +6,12 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import app_state
+import crm_admin
 from api.auth import require_admin_key
 from game_control import (
     delete_user as game_delete_user,
@@ -176,6 +177,89 @@ async def delete_user(
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+class ReasonBody(BaseModel):
+    reason: str
+
+
+class GrantBody(BaseModel):
+    member: str
+    reason: str
+    until: str | None = None
+
+
+def _crm_call(fn, *args):
+    try:
+        return fn(*args)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/api/crm/dashboard")
+def crm_dashboard(_: None = Depends(require_admin_key)) -> dict[str, Any]:
+    return _crm_call(crm_admin.dashboard)
+
+
+@app.get("/api/crm/members")
+def crm_members(_: None = Depends(require_admin_key)) -> list[dict[str, Any]]:
+    return _crm_call(crm_admin.list_members)
+
+
+@app.get("/api/crm/subscriptions")
+def crm_subscriptions(_: None = Depends(require_admin_key)) -> list[dict[str, Any]]:
+    return _crm_call(crm_admin.list_subscriptions)
+
+
+@app.get("/api/crm/payments")
+def crm_payments(
+    start: str | None = None,
+    end: str | None = None,
+    _: None = Depends(require_admin_key),
+) -> list[dict[str, Any]]:
+    return _crm_call(crm_admin.list_payments, start, end)
+
+
+@app.post("/api/crm/subscriptions/grant")
+async def crm_grant_subscription(body: GrantBody, _: None = Depends(require_admin_key)) -> dict[str, Any]:
+    try:
+        return await crm_admin.grant_subscription(body.member, body.reason, body.until)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/crm/subscriptions/{discord_id}/cancel")
+async def crm_cancel_subscription(
+    discord_id: int,
+    body: ReasonBody,
+    _: None = Depends(require_admin_key),
+) -> dict[str, Any]:
+    try:
+        return await crm_admin.cancel_subscription(discord_id, body.reason)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.get("/api/crm/reports/{kind}")
+def crm_report(
+    kind: str,
+    format: str = "xlsx",
+    start: str | None = None,
+    end: str | None = None,
+    _: None = Depends(require_admin_key),
+) -> Response:
+    data, filename, media_type = _crm_call(crm_admin.build_report, kind, format, start, end)
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.get("/api/backup")
