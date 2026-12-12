@@ -32,7 +32,7 @@ def main() -> int:
     check(normalize_discord_name("small-cap-ticker") == "smallcapticker", "plain ticker folds")
     check(names_match(CHANNEL_SMALL_TICKER, "small-cap-ticker"), "small ticker alias")
     check(names_match(CHANNEL_SMALL_LIVE, "small-cap-live"), "small live alias")
-    check(names_match(CHANNEL_SMALL_VOTE, "small-cap"), "small vote alias")
+    check(names_match(CHANNEL_SMALL_VOTE, "1️⃣small-cap"), "small vote channel name")
     check(names_match("📢small-cap", "🗳️small-cap"), "megaphone vote still matches ballot")
     check(names_match("💠📊small-cap-𝖳𝖨𝖢𝖪𝖤𝖱", "small-cap-ticker"), "diamond ticker prefix folds")
     check(names_match("pick-results", "pick-results"), "old pick-results still matches itself")

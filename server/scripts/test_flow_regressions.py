@@ -47,11 +47,16 @@ class PureTests(unittest.TestCase):
         self.assertTrue(any(names_match("ℚ＆𝗔", name) for name in QA_CHANNEL_CANDIDATES))
 
     def test_qa_prefers_styled_top_channel(self):
-        styled = SimpleNamespace(name="ℚ＆𝗔", permissions_for=lambda _: SimpleNamespace(view_channel=False))
-        fallback = SimpleNamespace(name="q-and-a", permissions_for=lambda _: SimpleNamespace(
-            view_channel=True, send_messages=True, read_message_history=True))
-        guild = SimpleNamespace(me=object(), text_channels=[styled, fallback])
+        open_perms = lambda _: SimpleNamespace(view_channel=True, send_messages=True, read_message_history=True)
+        locked_perms = lambda _: SimpleNamespace(view_channel=False, send_messages=False, read_message_history=False)
+        styled = SimpleNamespace(name="ℚ＆𝗔", permissions_for=open_perms)
+        fallback = SimpleNamespace(name="q-and-a", permissions_for=open_perms)
+        guild = SimpleNamespace(me=object(), text_channels=[fallback, styled])
         self.assertIs(_find_channel(guild, ("ℚ＆𝗔", "q-and-a")), styled)
+        # A styled duplicate the bot cannot post in is skipped.
+        locked = SimpleNamespace(name="ℚ＆𝗔", permissions_for=locked_perms)
+        guild = SimpleNamespace(me=object(), text_channels=[locked, fallback])
+        self.assertIs(_find_channel(guild, ("ℚ＆𝗔", "q-and-a")), fallback)
 
     def test_signature_rejects_invalid_timestamp(self):
         self.assertFalse(verify_webhook_signature(b"{}", "t=invalid,v1=abcd", "secret"))

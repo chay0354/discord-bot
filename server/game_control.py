@@ -377,7 +377,8 @@ def _enrich_winners_from_discord(guild_id: int, winners: list[dict[str, Any]]) -
     for row in winners:
         uid = int(row.get("user_id", 0))
         name = str(row.get("username") or "").strip()
-        if name.startswith("Player ") or not name:
+        placeholder = not name or name in (f"Player {uid}", f"User {uid}")
+        if placeholder:
             member = guild.get_member(uid)
             if member:
                 name = str(member.display_name or member.name)

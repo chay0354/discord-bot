@@ -103,8 +103,12 @@ export default function MemberPage({
               <dd>{sub.stripe_subscription_id ? "Stripe" : sub.kind === "complimentary" ? "Manual (CRM)" : "—"}</dd>
               <dt>Access until</dt>
               <dd>{sub.current_period_end ? formatDate(sub.current_period_end, true) : active ? "No end date" : "—"}</dd>
-              <dt>Canceled at</dt>
-              <dd>{formatDate(sub.canceled_at, true)}</dd>
+              {!active && (
+                <>
+                  <dt>Canceled at</dt>
+                  <dd>{formatDate(sub.canceled_at, true)}</dd>
+                </>
+              )}
               {sub.stripe_subscription_id && (
                 <>
                   <dt>Stripe ID</dt>

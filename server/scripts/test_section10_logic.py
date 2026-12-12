@@ -33,7 +33,7 @@ def main() -> int:
 
     # 2) 24h early window in open banner uses the real deadline, not a fixed Tuesday.
     from datetime import datetime, timezone
-    end = datetime(2026, 11, 15, 21, 14, tzinfo=timezone.utc)  # Sunday 4:14 PM ET
+    end = datetime(2037, 11, 15, 21, 14, tzinfo=timezone.utc)  # a future Sunday, 4:14 PM ET
     desc = _banner_description_with_timer(0, end)
     if "Early WINNER window" not in desc or "<t:" not in desc:
         fails.append("vote-open must show early-window deadline")
