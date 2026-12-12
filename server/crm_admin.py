@@ -62,6 +62,17 @@ def _discord_names(ids: set[int]) -> dict[int, str]:
     return names
 
 
+def _fill_names(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rows whose profile has no username get the member's current Discord name."""
+    missing = {int(r["discord_id"]) for r in rows if r.get("discord_id") and not r.get("username")}
+    if missing:
+        names = _discord_names(missing)
+        for r in rows:
+            if r.get("discord_id") and not r.get("username"):
+                r["username"] = names.get(int(r["discord_id"]), "")
+    return rows
+
+
 def _all_users() -> list[dict[str, Any]]:
     return database._select(
         "users",
@@ -109,14 +120,12 @@ def list_members() -> list[dict[str, Any]]:
             "subscription_status": (sub or {}).get("status") or "",
             "subscription_kind": _subscription_kind(sub),
         })
-    return rows
+    return _fill_names(rows)
 
 
 def list_subscriptions() -> list[dict[str, Any]]:
     subs = _all_subscriptions()
     users = {int(u["discord_id"]): u for u in _all_users()}
-    missing = {int(s["discord_id"]) for s in subs if s.get("discord_id") and int(s["discord_id"]) not in users}
-    fallback = _discord_names(missing)
     rows = []
     for sub in subs:
         if not sub.get("discord_id"):
@@ -126,13 +135,13 @@ def list_subscriptions() -> list[dict[str, Any]]:
         rows.append({
             **sub,
             "discord_id": _id(discord_id),
-            "username": user.get("username") or fallback.get(discord_id) or "",
+            "username": user.get("username") or "",
             "full_name": user.get("full_name") or "",
             "email": user.get("email") or "",
             "kind": _subscription_kind(sub),
             "is_active": sub.get("status") in PAID_STATUSES,
         })
-    return rows
+    return _fill_names(rows)
 
 
 def list_payments(start: str | None = None, end: str | None = None) -> list[dict[str, Any]]:
@@ -182,7 +191,7 @@ def list_payments(start: str | None = None, end: str | None = None) -> list[dict
             "currency": str(event.get("currency") or "usd").upper(),
             "reason": event.get("billing_reason") or "",
         })
-    return rows
+    return _fill_names(rows)
 
 
 def dashboard() -> dict[str, Any]:
