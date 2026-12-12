@@ -89,9 +89,9 @@ export default function UsersPage({ notify }: { notify: (msg: string) => void })
                 rows.map((m) => (
                   <tr key={m.discord_id}>
                     <td data-label="Username">
-                      <button type="button" className="link-btn" onClick={() => setViewing(m)}>
+                      <a className="link-btn" href={`#/users/${m.discord_id}`}>
                         {m.username || <span className="muted">Unknown</span>}
-                      </button>
+                      </a>
                     </td>
                     <td data-label="Full name">{m.full_name || "—"}</td>
                     <td data-label="Email">{m.email || "—"}</td>
@@ -100,6 +100,9 @@ export default function UsersPage({ notify }: { notify: (msg: string) => void })
                       <KindBadge kind={m.subscription_kind} />
                     </td>
                     <td className="col-actions">
+                      <a className="btn btn-sm btn-ghost" href={`#/users/${m.discord_id}`}>
+                        Manage
+                      </a>
                       <button type="button" className="btn btn-sm btn-ghost" onClick={() => setViewing(m)}>
                         Details
                       </button>

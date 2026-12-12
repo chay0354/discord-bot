@@ -3,6 +3,7 @@ import { api, setAdminKey, storedAdminKey } from "./api";
 import GamePage from "./GamePage";
 import AuditPage from "./pages/AuditPage";
 import DashboardPage from "./pages/DashboardPage";
+import MemberPage from "./pages/MemberPage";
 import PaymentsPage from "./pages/PaymentsPage";
 import ReportsPage from "./pages/ReportsPage";
 import SubscriptionsPage from "./pages/SubscriptionsPage";
@@ -21,8 +22,14 @@ export const TABS = [
 export type Tab = (typeof TABS)[number]["id"];
 
 function tabFromHash(): Tab {
-  const id = window.location.hash.replace(/^#\/?/, "");
+  const id = window.location.hash.replace(/^#\/?/, "").split("/")[0];
   return (TABS.find((t) => t.id === id)?.id ?? "dashboard") as Tab;
+}
+
+/** "#/users/<discord id>" opens one member's page. */
+function memberFromHash(): string | null {
+  const m = window.location.hash.match(/^#\/users\/(\d{5,25})/);
+  return m ? m[1] : null;
 }
 
 export default function App() {
@@ -113,10 +120,15 @@ export default function App() {
 
 function Shell({ onSignOut }: { onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [memberId, setMemberId] = useState<string | null>(memberFromHash);
   const [toast, setToast] = useState("");
 
   useEffect(() => {
-    const onHash = () => setTab(tabFromHash());
+    const onHash = () => {
+      setTab(tabFromHash());
+      setMemberId(memberFromHash());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -156,7 +168,8 @@ function Shell({ onSignOut }: { onSignOut: () => void }) {
       </header>
       <main className="content">
         {tab === "dashboard" && <DashboardPage go={go} />}
-        {tab === "users" && <UsersPage notify={notify} />}
+        {tab === "users" && memberId && <MemberPage key={memberId} discordId={memberId} notify={notify} />}
+        {tab === "users" && !memberId && <UsersPage notify={notify} />}
         {tab === "subscriptions" && <SubscriptionsPage notify={notify} />}
         {tab === "payments" && <PaymentsPage />}
         {tab === "reports" && <ReportsPage />}

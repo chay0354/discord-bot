@@ -291,17 +291,42 @@ def _find_member(identifier: str) -> tuple[int, str]:
     raise ValueError(f"No member named {value}. They must join the Discord server first.")
 
 
-async def grant_subscription(identifier: str, reason: str, until: str | None = None) -> dict[str, Any]:
-    """Give a member complimentary access (no Stripe charge)."""
+async def grant_subscription(
+    identifier: str,
+    reason: str,
+    until: str | None = None,
+    days: int | None = None,
+) -> dict[str, Any]:
+    """Give a member complimentary access (no Stripe charge).
+
+    ``days`` adds that many days; on a member who already has complimentary access
+    it extends the current end date. ``until`` sets an end date instead. With
+    neither, access has no end date.
+    """
     reason = _clean_reason(reason)
     discord_id, username = _find_member(identifier)
     current = database.get_subscription(discord_id)
-    if current and current.get("status") in PAID_STATUSES:
-        raise ValueError(f"{username or discord_id} already has an active subscription.")
+    extending = is_complimentary(current)
+    if current and current.get("status") in PAID_STATUSES and not extending:
+        raise ValueError(
+            f"{username or discord_id} already pays through Stripe. Cancel that subscription first."
+        )
+    now = datetime.now(timezone.utc)
     period_end = None
-    if until:
+    if days is not None:
+        if not 1 <= int(days) <= 365:
+            raise ValueError("Days must be between 1 and 365.")
+        start = now
+        if extending and current.get("current_period_end"):
+            try:
+                existing = datetime.fromisoformat(str(current["current_period_end"]).replace("Z", "+00:00"))
+                start = max(now, existing)
+            except ValueError:
+                pass
+        period_end = (start + timedelta(days=int(days))).isoformat()
+    elif until:
         end = _parse_day(until, end=True)
-        if end and end <= datetime.now(timezone.utc):
+        if end and end <= now:
             raise ValueError("The end date must be in the future.")
         period_end = end.isoformat() if end else None
     if username and not database.get_user(discord_id):
@@ -333,6 +358,8 @@ async def grant_subscription(identifier: str, reason: str, until: str | None = N
         "discord_id": _id(discord_id),
         "username": username,
         "until": period_end,
+        "days": days,
+        "extended": extending,
         "player_role_granted": role_granted,
     }
     database.log_event(_guild_id_or_none(), MANUAL_GRANT_EVENT, {**result, "reason": reason})
@@ -348,6 +375,71 @@ def expired_complimentary_ids(now: datetime | None = None) -> list[int]:
         f"&status=in.({','.join(sorted(PAID_STATUSES))})&limit=500",
     )
     return [int(r["discord_id"]) for r in rows if not _in_range(r.get("current_period_end"), now, None)]
+
+
+def member_detail(discord_id: int) -> dict[str, Any]:
+    """One member: profile, subscription, access history and payments."""
+    user = database._single(
+        "users",
+        "?select=discord_id,username,full_name,email,phone,marketing_consent,created_at,updated_at"
+        f"&discord_id=eq.{int(discord_id)}&limit=1",
+    )
+    sub = database.get_subscription(discord_id)
+    if not user and not sub:
+        raise ValueError("No member with that Discord ID.")
+    username = (user or {}).get("username") or _discord_names({int(discord_id)}).get(int(discord_id)) or ""
+    history = database._select(
+        "audit_logs",
+        "?select=id,event_type,details,created_at"
+        f"&details->>discord_id=eq.{int(discord_id)}"
+        "&event_type=in.(crm_manual_grant,crm_subscription_canceled,crm_grant_expired,crm_user_deleted,"
+        "crm_message_sent,player_role_granted,player_role_removed,stripe_subscription_missing,renewal_grace_ended)"
+        "&order=created_at.desc&limit=100",
+    )
+    payments = [p for p in list_payments() if p["discord_id"] == str(discord_id)]
+    in_server = bool(_discord_names({int(discord_id)}))
+    return {
+        "discord_id": _id(discord_id),
+        "username": username,
+        "profile": {**(user or {}), "discord_id": _id(discord_id)} if user else None,
+        "subscription": {
+            **sub,
+            "discord_id": _id(discord_id),
+            "kind": _subscription_kind(sub),
+            "is_active": sub.get("status") in PAID_STATUSES,
+        } if sub else None,
+        "history": [
+            {
+                "id": h.get("id"),
+                "event_type": h.get("event_type"),
+                "created_at": h.get("created_at"),
+                "reason": ((h.get("details") or {}).get("reason") if isinstance(h.get("details"), dict) else None),
+                "until": ((h.get("details") or {}).get("until") if isinstance(h.get("details"), dict) else None),
+            }
+            for h in history
+        ],
+        "payments": payments,
+        "in_discord_server": in_server if app_state.bot_ready else None,
+    }
+
+
+async def send_member_message(discord_id: int, message: str) -> dict[str, Any]:
+    """Private Discord message from the bot to one member."""
+    message = (message or "").strip()
+    if not 1 <= len(message) <= 1000:
+        raise ValueError("The message must be 1 to 1000 characters.")
+    billing = _billing_cog()
+    if billing is None:
+        raise RuntimeError("The Discord bot is not connected right now.")
+    delivered = await billing._dm_user(discord_id, message)
+    database.log_event(
+        _guild_id_or_none(),
+        "crm_message_sent",
+        {"discord_id": _id(discord_id), "delivered": delivered, "length": len(message)},
+    )
+    if not delivered:
+        raise ValueError("Discord did not deliver it: the member blocks DMs from server members or left the server.")
+    return {"ok": True, "delivered": True}
 
 
 # --- reports -----------------------------------------------------------------

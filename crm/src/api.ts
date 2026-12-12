@@ -161,6 +161,24 @@ export type CrmDashboard = {
   bot_connected: boolean;
 };
 
+export type MemberHistory = {
+  id: number | string;
+  event_type: string;
+  created_at: string;
+  reason: string | null;
+  until: string | null;
+};
+
+export type MemberDetail = {
+  discord_id: string;
+  username: string;
+  profile: Omit<Member, "subscription_status" | "subscription_kind"> | null;
+  subscription: Subscription | null;
+  history: MemberHistory[];
+  payments: Payment[];
+  in_discord_server: boolean | null;
+};
+
 export type ReportKind = "subscriptions" | "users" | "payments";
 
 function rangeQuery(start?: string, end?: string): string {
@@ -178,11 +196,20 @@ export const crm = {
   payments: (start?: string, end?: string) =>
     request<Payment[]>(`/api/crm/payments${rangeQuery(start, end)}`),
   auditLog: (limit = 200) => request<Record<string, unknown>[]>(`/api/game/audit?limit=${limit}`),
-  grantSubscription: (member: string, reason: string, until?: string) =>
-    request<{ ok: boolean; username: string; discord_id: string; until: string | null }>(
+  member: (discordId: string) => request<MemberDetail>(`/api/crm/members/${discordId}`),
+  grantSubscription: (member: string, reason: string, until?: string, days?: number) =>
+    request<{ ok: boolean; username: string; discord_id: string; until: string | null; extended: boolean }>(
       "/api/crm/subscriptions/grant",
-      { method: "POST", body: JSON.stringify({ member, reason, until: until || null }) }
+      {
+        method: "POST",
+        body: JSON.stringify({ member, reason, until: until || null, days: days ?? null }),
+      }
     ),
+  sendMessage: (discordId: string, message: string) =>
+    request<{ ok: boolean }>(`/api/crm/members/${discordId}/message`, {
+      method: "POST",
+      body: JSON.stringify({ message }),
+    }),
   cancelSubscription: (discordId: string, reason: string) =>
     request<{ ok: boolean; canceled_in_stripe: string | null }>(
       `/api/crm/subscriptions/${discordId}/cancel`,

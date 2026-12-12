@@ -108,7 +108,9 @@ export default function SubscriptionsPage({ notify }: { notify: (msg: string) =>
                 rows.map((s) => (
                   <tr key={s.discord_id}>
                     <td data-label="Username">
-                      <strong>{s.username || <span className="muted">Unknown member</span>}</strong>
+                      <a className="link-btn" href={`#/users/${s.discord_id}`}>
+                        <strong>{s.username || <span className="muted">Unknown member</span>}</strong>
+                      </a>
                       {s.full_name && <div className="cell-sub">{s.full_name}</div>}
                     </td>
                     <td data-label="Email">{s.email || "—"}</td>

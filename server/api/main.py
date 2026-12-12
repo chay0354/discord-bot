@@ -187,6 +187,11 @@ class GrantBody(BaseModel):
     member: str
     reason: str
     until: str | None = None
+    days: int | None = None
+
+
+class MessageBody(BaseModel):
+    message: str
 
 
 def _crm_call(fn, *args):
@@ -222,10 +227,34 @@ def crm_payments(
     return _crm_call(crm_admin.list_payments, start, end)
 
 
+@app.get("/api/crm/members/{discord_id}")
+def crm_member(discord_id: int, _: None = Depends(require_admin_key)) -> dict[str, Any]:
+    try:
+        return crm_admin.member_detail(discord_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/crm/members/{discord_id}/message")
+async def crm_member_message(
+    discord_id: int,
+    body: MessageBody,
+    _: None = Depends(require_admin_key),
+) -> dict[str, Any]:
+    try:
+        return await crm_admin.send_member_message(discord_id, body.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @app.post("/api/crm/subscriptions/grant")
 async def crm_grant_subscription(body: GrantBody, _: None = Depends(require_admin_key)) -> dict[str, Any]:
     try:
-        return await crm_admin.grant_subscription(body.member, body.reason, body.until)
+        return await crm_admin.grant_subscription(body.member, body.reason, body.until, body.days)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:

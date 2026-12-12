@@ -711,3 +711,88 @@ body {
     height: auto;
   }
 }
+
+/* ---- member page ---- */
+a.link-btn,
+a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.back-link:hover {
+  color: var(--accent);
+}
+
+.member-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.member-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.panel > * {
+  max-width: 100%;
+}
+
+.panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.panel form,
+.panel .table-card {
+  width: 100%;
+}
+
+.panel .table-card.flat {
+  border: none;
+  background: none;
+}
+
+.panel-danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.grant-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.grant-row .field {
+  margin: 0;
+}
+
+.grant-row .field input[type="number"] {
+  width: 7rem;
+}
+
+.grant-row .grow {
+  flex: 1 1 220px;
+}
